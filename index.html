@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎧 Listening Challenge</title>
+<style>
+:root{
+  --bg: #fbf6ee;
+  --card: #fff;
+  --muted: #6b5e4a;
+  --accent: #ff9800;
+  --brown: #6b3f25;
+  --success: #4caf50;
+  --danger: #e53935;
+  --hover-glow: #fbd380;
+  --selected-blue: #0d47a1;
+}
+
+/* General Styles */
+body{ background: var(--bg); font-family: "Times New Roman", serif; display:flex; justify-content:center; padding:20px 12px; }
+.app{ max-width: 860px; width: 100%; background: var(--card); border-radius:14px; padding:24px; box-shadow:0 8px 30px rgba(30,30,30,0.08); }
+.logo{text-align:center; margin-bottom:4px;}
+.logo .title{ display:inline-block; padding:8px 16px; border-radius:10px; background:linear-gradient(90deg,#fffafa,#fff1dd); font-weight:bold; font-size:1.45rem; }
+
+.top-meta{text-align:center;margin-bottom:12px;}
+.progress{color:var(--muted);font-size:1.15rem;}
+.set-label{font-weight:bold;font-size:1.25rem;margin-top:4px;}
+
+.timer-box{ display:flex; justify-content:center; gap:12px; margin-bottom:12px; }
+.countdown{ background:#fff7ec; border:1px solid #f0d7b8; padding:14px 18px; border-radius:10px; width:220px; text-align:center; font-weight:bold; color:var(--brown); font-size:1.25rem; }
+
+.play-button{ padding:10px 18px; border-radius:8px; border:none; background: var(--brown); color:white; cursor:pointer; font-size:1.15rem; font-family: "Times New Roman", serif; }
+.play-button:hover{box-shadow:0 0 10px var(--hover-glow);}
+.play-instruction{text-align:center; color:red; font-weight:bold; font-size:1.3rem; margin-top:8px; margin-bottom:0px;}
+
+.mc-section{ margin-top:0px; }
+.per-q{ margin-bottom:10px; }
+.mc-question{font-weight:bold;margin-bottom:4px;font-size:1.2rem;}
+.mc-options-box{ background:linear-gradient(180deg,#ffffff,#fff4e6); border:1px solid #ecd7b8; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:4px; box-shadow:0 3px 6px rgba(0,0,0,0.03); font-size:1.18rem; }
+.mc-option-wrapper{ display:flex; align-items:flex-start; gap:6px; padding:6px 8px; border-radius:6px; cursor:pointer; transition:0.3s; color:#000; font-family: "Times New Roman", serif; }
+.mc-option-wrapper:hover{box-shadow:0 0 8px var(--hover-glow);}
+.mc-option-wrapper.disabled{cursor:not-allowed;opacity:0.6;}
+.mc-option-wrapper.selected{ background:linear-gradient(145deg,#0d47a1,#1976d2); color:white; font-weight:bold; }
+.mc-option-wrapper input[type="radio"]{ margin-top:2px; accent-color: var(--selected-blue); }
+.option-label{ user-select:none; }
+
+.next-row{ display:flex; justify-content:center; align-items:center; margin-top:18px; }
+.next-btn{ background:var(--accent); color:white; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:1.15rem; }
+.next-btn:disabled{opacity:0.6;cursor:not-allowed;}
+
+.audio-ribbon{ display:none; margin:12px 0; max-width:760px; }
+audio{ width:100%; display:none; }
+
+.saved-notify{ position:fixed; top:18px; right:18px; background:var(--success); color:white; padding:10px 14px; border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,0.15); display:flex; align-items:center; opacity:0; pointer-events:none; transition:all 0.3s ease; z-index:9999; font-weight:bold; font-size:0.95rem; }
+.saved-notify.show{opacity:1;pointer-events:auto;}
+
+#resultOverlay{ display:none; max-width:860px; margin:20px auto 0 auto; padding:24px; background:#fffbe0; border-radius:14px; box-shadow:0 8px 30px rgba(30,30,30,0.1); font-family:"Times New Roman", serif; }
+
+.result-heading{ text-align:center; font-size:1.5rem; font-weight:bold; margin-bottom:16px; }
+.transcription-box{ background:#ffffff; color:#000; padding:12px 16px; border-radius:10px; margin-bottom:14px; line-height:1.7; direction:rtl; position:relative; }
+.highlight-answer{ background:yellow; padding:0 4px; border-radius:4px; }
+
+.result-mc{ margin-bottom:20px; }
+.result-option{ display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; margin-bottom:4px; font-weight:bold; }
+
+.correct{ border:2px solid green; background: linear-gradient(90deg, #d4f7d4, #b2e7b2); color:green; position: relative; }
+.correct::after{ content:"✅"; position:absolute; right:6px; top:2px; }
+.incorrect{ border:2px solid red; background: linear-gradient(90deg, #f7d4d4, #e7b2b2); color:red; position: relative; }
+.incorrect::after{ content:"❌"; position:absolute; right:6px; top:2px; }
+
+.score-box{ font-weight:bold; font-size:1.2rem; margin-bottom:10px; padding:10px 14px; border-radius:8px; background:linear-gradient(90deg,#fff8b0,#ffe680); text-align:center; }
+
+.arrow-bounce{ display:inline-block; animation:bounce 1s infinite alternate; margin-top:2px; }
+@keyframes bounce{ 0%{transform: translateY(0);} 100%{transform: translateY(10px);} }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="logo"><div class="title">🎧 Listening Challenge</div></div>
+  <div class="top-meta">
+    <div class="progress" id="progressText">1 out of 3</div>
+    <div class="set-label" id="setLabel">Listening Question Set 1–3</div>
+  </div>
+
+  <div class="timer-box">
+    <div class="countdown" id="countdownBox">Loading...</div>
+  </div>
+
+  <div id="studyInstruction" style="text-align:center; font-weight:bold; font-size:1.25rem; color:#6b3f25; margin-top:8px;">
+    Study the Following Questions before Listening.
+  </div>
+  <div style="text-align:center; font-size:1.5rem; color:#6b3f25; margin-top:2px;" id="arrowDiv">
+    <span class="arrow-bounce">⬇️</span>
+  </div>
+
+  <div style="text-align:center; margin-top:12px;">
+    <button id="playBtn" class="play-button" style="display:none;">Play Audio ▶</button>
+    <div id="audioNote" class="play-instruction" style="display:none;">
+      Each audio will be played twice
+    </div>
+  </div>
+
+  <div class="audio-ribbon" id="audioRibbon">
+    <audio id="audioPlayer" preload="auto">
+      <source id="audioSource" src="" type="audio/wav">
+      Your browser does not support the audio element.
+    </audio>
+  </div>
+
+  <div class="mc-section" id="mcSection"></div>
+
+  <div class="next-row">
+    <button id="nextBtn" class="next-btn">Next Challenge →</button>
+  </div>
+</div>
+
+<div id="resultOverlay"></div>
+<div class="saved-notify" id="savedNotify">✅ Your answer was saved.</div>
+
+<script>
+/* ========== CONFIG ========== */
+const TOTAL_PAGES = 3;
+const studySecondsPerQuestion = 15;
+const beep = new Audio("beep.wav"); beep.preload="auto";
+
+const listeningSets = [
+  {
+    audio: "01.wav",
+    transcription: "سلام، حدود چند هفته پیش بود که خبری مبنی بر هک شدن دبیرخانه منتشر شد...",
+    questions:[
+      { question: "Who hacked the system?", options:[
+          { answer: "A laid-off.", correct:true },
+          { answer: "A prominent hacker.", correct:false },
+          { answer: "A newscaster.", correct:false },
+          { answer: "A university member.", correct:false }
+        ]
+      },
+      { question: "What was affected?", options:[
+          { answer: "Files", correct:false },
+          { answer: "Classified info", correct:true },
+          { answer: "Pins", correct:false },
+          { answer: "Nothing", correct:false }
+        ]
+      }
+    ]
+  },
+  {
+    audio: "02.wav",
+    transcription: "سرمای کم سابقه زمستانی و بارش سنگین برف بخش هایی از آمریکای جنوبی را فلج کرده است...",
+    questions:[
+      { question: "Hardest hit area?", options:[
+          { answer: "US", correct:false },
+          { answer: "Buenos Aires", correct:false },
+          { answer: "Argentina", correct:false },
+          { answer: "Chile", correct:true }
+        ]
+      },
+      { question: "Future expectation?", options:[
+          { answer: "Worse", correct:true },
+          { answer: "Rainfall", correct:false },
+          { answer: "Flood", correct:false },
+          { answer: "Warmer", correct:false }
+        ]
+      }
+    ]
+  },
+  {
+    audio: "03.wav",
+    transcription: "ظاهرا اين روزها در كاخ اليزه فرانسه خبرهايي است و رئيس‌جمهور هوسباز اين كشور...",
+    questions:[
+      { question: "How is Sarkozy described?", options:[
+          { answer: "Promiscuous.", correct:true },
+          { answer: "Humble.", correct:false },
+          { answer: "Sincere.", correct:false },
+          { answer: "Friendly.", correct:false }
+        ]
+      },
+      { question: "What do Sarkozy and his wife have in common?", options:[
+          { answer: "Desire to be in the news.", correct:false },
+          { answer: "Affairs out of wedlock.", correct:true },
+          { answer: "Love for music and flower.", correct:false },
+          { answer: "Divorced two times.", correct:false }
+        ]
+      }
+    ]
+  }
+];
+
+/* ========== STATE & ELEMENTS ========== */
+let currentPage=1, isStudyPhase=true, countdownInterval=null, timeLeft=0;
+const progressText=document.getElementById("progressText");
+const setLabel=document.getElementById("setLabel");
+const countdownBox=document.getElementById("countdownBox");
+const playBtn=document.getElementById("playBtn");
+const mcSection=document.getElementById("mcSection");
+const nextBtn=document.getElementById("nextBtn");
+const audioRibbon=document.getElementById("audioRibbon");
+const audioPlayer=document.getElementById("audioPlayer");
+const savedNotify=document.getElementById("savedNotify");
+const audioNote=document.getElementById("audioNote");
+const resultOverlay=document.getElementById("resultOverlay");
+const studyInstruction=document.getElementById("studyInstruction");
+const arrowDiv=document.getElementById("arrowDiv");
+
+/* ========== UTIL ========== */
+function formatTime(s){ return `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`; }
+function showSavedNotification(){ savedNotify.classList.add("show"); clearTimeout(savedNotify._hideT); savedNotify._hideT=setTimeout(()=>savedNotify.classList.remove("show"),1200); }
+function highlightTranscription(text,set){ let highlighted=text; set.questions.forEach(q=>{ q.options.forEach(o=>{ if(o.correct) highlighted=highlighted.split(o.answer).join(`<span class="highlight-answer">${o.answer}</span>`); }); }); return highlighted; }
+
+/* ========== TIMER ========== */
+function startStudyTimerForPage(page){
+  const set=listeningSets[page-1];
+  timeLeft=studySecondsPerQuestion*set.questions.length;
+  isStudyPhase=true;
+  countdownBox.style.display="block";
+  countdownBox.textContent=`Study time — ${formatTime(timeLeft)}`;
+  playBtn.style.display="none"; audioRibbon.style.display="none"; audioNote.style.display="none";
+  studyInstruction.style.display="block"; arrowDiv.style.display="block";
+  disableMCQs(true);
+  if(countdownInterval) clearInterval(countdownInterval);
+  countdownInterval=setInterval(()=>{
+    timeLeft--; 
+    if(timeLeft>0) countdownBox.textContent=`Study time — ${formatTime(timeLeft)}`;
+    else { clearInterval(countdownInterval); enterPlayPhase(); }
+  },1000);
+}
+function enterPlayPhase(){ isStudyPhase=false; countdownBox.style.display="none"; playBtn.style.display="inline-block"; audioNote.style.display="block"; audioNote.style.color="red"; audioNote.textContent="Each audio will be played twice"; studyInstruction.style.display="none"; arrowDiv.style.display="none"; disableMCQs(false); }
+function disableMCQs(flag){ mcSection.querySelectorAll('input[type="radio"]').forEach(r=>r.disabled=flag); }
+
+/* ========== SAFE AUDIO PLAY ========== */
+function waitForCanPlayThrough(el,timeout=6000){ return new Promise(resolve=>{ if(el.readyState>=4){ resolve(true); return; } let resolved=false; const onCan=()=>{ if(!resolved){ resolved=true; cleanup(); resolve(true);} }; const onError=()=>{ if(!resolved){ resolved=true; cleanup(); resolve(false);} }; const cleanup=()=>{ el.removeEventListener('canplaythrough',onCan); el.removeEventListener('loadedmetadata',onCan); el.removeEventListener('error',onError); clearTimeout(timer); }; el.addEventListener('canplaythrough',onCan); el.addEventListener('loadedmetadata',onCan); el.addEventListener('error',onError); const timer=setTimeout(()=>{ if(!resolved){ resolved=true; cleanup(); resolve(false); }}, timeout); }); }
+async function safeBeep(){ try{ beep.currentTime=0; await beep.play(); return true;}catch(e){ console.warn("beep play failed", e); return false; } }
+async function safePlayAudioOnce(){ try{ const ready=await waitForCanPlayThrough(audioPlayer,6000); if(!ready){} audioPlayer.currentTime=0; await audioPlayer.play(); return true; }catch(e){ console.warn("audioPlayer.play() failed:",e); return false;} }
+
+/* ========== PLAY AUDIO SEQUENCE ========== */
+playBtn.addEventListener("click", async ()=>{
+  playBtn.disabled=true;
+  const set=listeningSets[currentPage-1];
+  audioPlayer.src=set.audio; audioPlayer.load();
+  audioRibbon.style.display="block";
+
+  await safeBeep(); await new Promise(r=>setTimeout(r,1000));
+  await safePlayAudioOnce();
+  await new Promise(r=>{ audioPlayer.addEventListener('ended',()=>r(),{once:true}); });
+
+  await new Promise(r=>setTimeout(r,1000)); await safeBeep(); await new Promise(r=>setTimeout(r,1000));
+  await safePlayAudioOnce();
+  await new Promise(r=>{ audioPlayer.addEventListener('ended',()=>r(),{once:true}); });
+
+  playBtn.style.display="none"; playBtn.disabled=true;
+  audioNote.style.color="green"; audioNote.textContent="Audio finished — you may answer the questions now.";
+});
+
+/* ========== RENDER MCQs ========== */
+function renderMCQs(page){
+  mcSection.innerHTML="";
+  const set=listeningSets[page-1];
+  set.questions.forEach((q,i)=>{
+    const qDiv=document.createElement("div"); qDiv.className="per-q"; qDiv.dataset.qid=i;
+    const qText=document.createElement("div"); qText.className="mc-question"; qText.textContent=`${i+1}. ${q.question}`;
+    qDiv.appendChild(qText);
+    const optionsBox=document.createElement("div"); optionsBox.className="mc-options-box";
+    q.options.forEach((o,idx)=>{
+      const wrapper=document.createElement("label"); wrapper.className="mc-option-wrapper";
+      const radio=document.createElement("input"); radio.type="radio"; radio.name=`q${i}`; radio.value=idx;
+      radio.addEventListener("change",()=>{ showSavedNotification(); updateNextBtnText(); });
+      wrapper.appendChild(radio); const span=document.createElement("span"); span.className="option-label"; span.textContent=o.answer; wrapper.appendChild(span);
+      optionsBox.appendChild(wrapper);
+    });
+    qDiv.appendChild(optionsBox); mcSection.appendChild(qDiv);
+  });
+  disableMCQs(isStudyPhase); updateNextBtnText();
+}
+function updateNextBtnText(){ const set=listeningSets[currentPage-1]; const allAnswered=Array.from(mcSection.querySelectorAll('.per-q')).every(qDiv=>Array.from(qDiv.querySelectorAll('input[type="radio"]')).some(r=>r.checked)); nextBtn.textContent=(currentPage===TOTAL_PAGES && allAnswered)?"Submit & View Result":"Next Challenge →"; }
+
+/* ========== NEXT BUTTON ========== */
+nextBtn.addEventListener("click", ()=>{
+  const set=listeningSets[currentPage-1];
+  if(currentPage<TOTAL_PAGES){ currentPage++; progressText.textContent=`${currentPage} out of ${TOTAL_PAGES}`; renderMCQs(currentPage); startStudyTimerForPage(currentPage); }
+  else{ showResults(); }
+});
+
+/* ========== RESULTS ========== */
+function showResults(){
+  resultOverlay.innerHTML=""; resultOverlay.style.display="block";
+  listeningSets.forEach((set,pageIdx)=>{
+    const scoreBox=document.createElement("div"); scoreBox.className="score-box";
+    const totalQs=set.questions.length, correctCount=set.questions.reduce((acc,q,i)=>{
+      const selected=document.querySelector(`input[name=q${i}]:checked`); return acc+(selected && set.questions[i].options[selected.value].correct?1:0);
+    },0);
+    const perc=Math.round((correctCount/totalQs)*100);
+    scoreBox.textContent=`Page ${pageIdx+1} Score: ${perc}%`;
+    resultOverlay.appendChild(scoreBox);
+
+    const transBox=document.createElement("div"); transBox.className="transcription-box";
+    transBox.innerHTML=highlightTranscription(set.transcription,set);
+    resultOverlay.appendChild(transBox);
+
+    set.questions.forEach((q,i)=>{
+      const qDiv=document.createElement("div"); qDiv.className="result-mc";
+      const qText=document.createElement("div"); qText.className="mc-question"; qText.textContent=q.question;
+      qDiv.appendChild(qText);
+
+      q.options.forEach(o=>{
+        const optDiv=document.createElement("div"); optDiv.className="result-option";
+        optDiv.classList.add(o.correct?"correct":"incorrect"); optDiv.textContent=o.answer;
+        qDiv.appendChild(optDiv);
+      });
+
+      resultOverlay.appendChild(qDiv);
+    });
+  });
+}
+
+/* ========== INIT ========== */
+renderMCQs(currentPage); startStudyTimerForPage(currentPage);
+</script>
+</body>
+</html>
